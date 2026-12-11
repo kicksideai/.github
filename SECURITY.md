@@ -11,7 +11,7 @@ already available. Older releases are not supported by this policy.
 Use the affected repository's **Security → Report a vulnerability** form to
 create a private GitHub security advisory report when private reporting is
 available. If the form is unavailable, or you cannot identify the affected
-repository, email [licensing@wippy.ai](mailto:licensing@wippy.ai).
+repository, email [team@spiralscout.com](mailto:team@spiralscout.com).
 
 Include the repository/module, release and runtime versions, affected component,
 impact, and minimal reproduction steps or proof of concept. Redact credentials,
