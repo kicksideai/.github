@@ -18,7 +18,7 @@ jobs:
   actionlint:
     runs-on: kickside-k3s
     container:
-      image: 100.70.10.45:32443/ci/runner-tools@sha256:90786111df8579d29abe41f1b6968e2d7dc741b1e7c0cd7b6a010b48d6de2616
+      image: 100.70.10.45:32443/ci/runner-tools@sha256:9b5cb4c5c47de7a0aa03949c53b6438482e714b49f69df3be259c9fe7333ef5e
     steps:
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
     - uses: reviewdog/action-actionlint@6a9ff88b9bb9c12ff3d7340e267f0f59effaa7cd
