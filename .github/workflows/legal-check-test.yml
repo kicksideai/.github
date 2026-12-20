@@ -9,9 +9,15 @@ name: Legal check tests
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   unittest:
-    runs-on: ubuntu-24.04
+    runs-on: kickside-k3s
+    container:
+      image: 100.70.10.45:32443/ci/runner-tools@sha256:9b5cb4c5c47de7a0aa03949c53b6438482e714b49f69df3be259c9fe7333ef5e
     steps:
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       with:

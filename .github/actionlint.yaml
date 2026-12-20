@@ -1,0 +1,4 @@
+# Runner labels actionlint accepts besides GitHub-hosted ones: the organization scale set on the K3S cluster.
+self-hosted-runner:
+  labels:
+    - kickside-k3s
