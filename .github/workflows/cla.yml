@@ -19,6 +19,10 @@ permissions:
   pull-requests: write
   statuses: write
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   check:
     name: Contributor license agreement
@@ -27,7 +31,9 @@ jobs:
       (github.event.issue.pull_request &&
       (github.event.comment.body == 'recheck' ||
       github.event.comment.body == 'I have read and agree to the KickSide Individual Contributor License Agreement, Version 1.0.'))
-    runs-on: ubuntu-24.04
+    runs-on: kickside-k3s
+    container:
+      image: 100.70.10.45:32443/ci/runner-tools@sha256:90786111df8579d29abe41f1b6968e2d7dc741b1e7c0cd7b6a010b48d6de2616
     steps:
     - name: Check organization membership
       id: membership
