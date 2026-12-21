@@ -14,7 +14,7 @@ defaults:
 
 jobs:
   release-please:
-    runs-on: kickside-k3s
+    runs-on: kickside-k3s-release
     container:
       image: ${{ vars.RUNNER_TOOLS_IMAGE }}
     timeout-minutes: 10
