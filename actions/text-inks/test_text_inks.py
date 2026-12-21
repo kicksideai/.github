@@ -33,6 +33,7 @@ class TextColourTest(unittest.TestCase):
     def test_a_page_without_the_kit_takes_the_theme_ink(self):
         self.assertEqual([], self.found(".err { color: var(--p-danger-700); }", page=True))
         self.assertEqual(["--p-danger-600"], self.found(".err { color: var(--p-danger-600); }", page=True))
+        self.assertEqual(["--kx-ink-danger"], self.found(".err { color: var(--kx-ink-danger); }", page=True))
 
 
 class RepositoryTest(unittest.TestCase):

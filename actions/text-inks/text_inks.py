@@ -25,6 +25,7 @@ COMMENT = re.compile(r"/\*.*?\*/|<!--.*?-->", re.S)
 SEVERITY = r"--p-(?:danger|success|warn|info|help)"
 FILL = SEVERITY + r"(?:-(?:400|500|600|color|hover-color|active-color))?"
 THEME_INK = SEVERITY + r"-700"
+KIT_INK = r"--kx-ink-[a-z]+"
 COLOR = re.compile(r"(?<![\w-])color\s*:\s*var\(\s*(--[\w-]+)\s*[,)]")
 MIX = re.compile(r"(?<![\w-])color\s*:\s*color-mix\([^;{}]*?(" + SEVERITY + r"[\w-]*)\)[^;{}]*?var\(--p-text-color\)")
 ALIAS = re.compile(r"(?<![\w-])(--(?!p-)[\w-]+)\s*:\s*var\(\s*(--p-[\w-]+)\s*[,)]")
@@ -34,8 +35,9 @@ SCRIPT_IMPORT = re.compile(r"\bimport\s+(?:[\w$]+\s+from\s+)?[\"']([^\"']+\.css)
 
 
 def refused(page):
-    """The tokens text may not take: the fills, and in a module the theme's 700 step too."""
-    return re.compile(FILL if page else f"(?:{FILL}|{THEME_INK})")
+    """The tokens text may not take: the fills, and the ink of the other side. A page without the ui-kit has no
+    --kx-ink-*; a module does not depend on the theme's 700 step."""
+    return re.compile(f"(?:{FILL}|{KIT_INK if page else THEME_INK})")
 
 
 def selectors_of(source, at):
