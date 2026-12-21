@@ -1,0 +1,29 @@
+name: Text colours
+description: Verify that severity text in module stylesheets takes the ui-kit's inks (--kx-ink-<severity>), and that every stylesheet using one brings the ui-kit's tokens.
+
+inputs:
+  root:
+    description: Repository root to check
+    default: .
+  sources:
+    description: Git pathspecs of the module interfaces, one per line
+    default: ':(glob)**/ui/src/**'
+  page-sources:
+    description: Git pathspecs of styles for pages that do not load the ui-kit, one per line; their text takes the theme's --p-<severity>-700
+    default: ''
+  aliases:
+    description: Import aliases beside "@/", one prefix=directory per line, with the directory relative to the root
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Check text colours
+      shell: bash
+      env:
+        INKS_ROOT: ${{ inputs.root }}
+        INKS_SOURCES: ${{ inputs.sources }}
+        INKS_PAGE_SOURCES: ${{ inputs.page-sources }}
+        INKS_ALIASES: ${{ inputs.aliases }}
+        INKS_TOOL: ${{ github.action_path }}/text_inks.py
+      run: python3 "$INKS_TOOL"
