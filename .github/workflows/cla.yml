@@ -33,7 +33,7 @@ jobs:
       github.event.comment.body == 'I have read and agree to the KickSide Individual Contributor License Agreement, Version 1.0.'))
     runs-on: kickside-k3s
     container:
-      image: 100.70.10.45:32443/ci/runner-tools@sha256:9b5cb4c5c47de7a0aa03949c53b6438482e714b49f69df3be259c9fe7333ef5e
+      image: ${{ vars.RUNNER_TOOLS_IMAGE }}
     steps:
     - name: Check organization membership
       id: membership
