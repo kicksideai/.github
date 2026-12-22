@@ -1,0 +1,46 @@
+name: Interface freshness
+description: Verify committed interface build output (static/ and optional WASM assets) matches a fresh build, failing on modified, deleted, or newly added uncommitted files.
+
+inputs:
+  root:
+    description: Repository root to check
+    default: .
+  paths:
+    description: Optional newline-separated path prefixes (relative to root) to restrict the check to
+    default: ''
+  include-wasm:
+    description: Also check assets/*.wasm outputs (true or false)
+    default: 'true'
+  build-command:
+    description: Optional shell command to run inside root before checking; empty assumes the caller already built
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Build interface output
+      if: ${{ inputs.build-command != '' }}
+      shell: bash
+      working-directory: ${{ inputs.root }}
+      run: ${{ inputs.build-command }}
+    - name: Check interface freshness
+      shell: bash
+      env:
+        FRESHNESS_ROOT: ${{ inputs.root }}
+        FRESHNESS_PATHS: ${{ inputs.paths }}
+        FRESHNESS_INCLUDE_WASM: ${{ inputs.include-wasm }}
+        FRESHNESS_TOOL: ${{ github.action_path }}/interface_freshness.mjs
+      run: |
+        set -euo pipefail
+        args=(--root "$FRESHNESS_ROOT")
+        if [ -n "$FRESHNESS_PATHS" ]; then
+          while IFS= read -r line; do
+            line="${line#"${line%%[![:space:]]*}"}"
+            line="${line%"${line##*[![:space:]]}"}"
+            [ -n "$line" ] && args+=(--path "$line")
+          done <<< "$FRESHNESS_PATHS"
+        fi
+        if [ "$FRESHNESS_INCLUDE_WASM" = "false" ]; then
+          args+=(--no-wasm)
+        fi
+        node "$FRESHNESS_TOOL" "${args[@]}"
