@@ -15,9 +15,7 @@ defaults:
 
 jobs:
   unittest:
-    runs-on: kickside-k3s
-    container:
-      image: ${{ vars.RUNNER_TOOLS_IMAGE }}
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: pgvector/pgvector:pg17
