@@ -1,5 +1,6 @@
-// Compares the contracts of every module in the repository with those of its latest version on the public Hub.
+// Compares the contracts and migrations of every module in the repository with those of its latest version on the public Hub.
 // Installed modules call a published method until they are updated themselves, so a method, its input and its answer stay as published.
+// A database runs a migration once, so a changed text never reaches the databases that ran the published one.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -7,9 +8,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { compare, describe, readPack } from './pack-rules.mjs'
 
-const root = resolve(process.env.CONTRACTS_ROOT || '.')
-const hub = (process.env.CONTRACTS_HUB || 'https://hub.wippy.ai').replace(/\/+$/, '')
-const wippy = process.env.CONTRACTS_WIPPY || 'wippy'
+const root = resolve(process.env.COMPAT_ROOT || '.')
+const hub = (process.env.COMPAT_HUB || 'https://hub.wippy.ai').replace(/\/+$/, '')
+const wippy = process.env.COMPAT_WIPPY || 'wippy'
 const ANSWER_MS = 60000
 
 // Returns null when the Hub says that it does not hold the resource.
@@ -37,7 +38,7 @@ async function latest(name) {
 
 // The pack of the checked-out module. It needs neither the module's dependencies nor its built files.
 function build(name, path) {
-  const work = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), 'published-contracts-'))
+  const work = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), 'published-compatibility-'))
   try {
     const [lock, config, output] = ['wippy.lock', '.wippy.yaml', 'module.wapp'].map(file => join(work, file))
     writeFileSync(lock, JSON.stringify({ directories: { src: 'empty', modules: '.wippy' }, modules: [{ name, version: '0.0.0' }] }))
@@ -50,6 +51,7 @@ function build(name, path) {
 }
 
 const isContract = entry => entry.kind === 'contract.definition' || entry.kind === 'contract.binding'
+const isMigration = entry => entry.meta?.type === 'migration'
 
 const modules = Object.values(JSON.parse(readFileSync(join(root, '.github/modules.json'), 'utf8')).modules).filter(module => module.type !== 'application')
 let failed = modules.length === 0
@@ -59,12 +61,12 @@ for (const { organization, module, path } of modules) {
   try {
     const published = await latest(name)
     if (!published) { console.log(`${name} has no public version yet`); continue }
-    const contracts = new Map([...readPack(published.bytes).entries].filter(([, entry]) => isContract(entry)))
-    const lost = contracts.size ? compare(contracts, readPack(build(name, path)).entries).filter(item => item.stop && contracts.has(item.id)) : []
-    for (const item of lost) console.log(`::error title=Published contract::${name} ${describe(item)}, compared with ${published.version}`)
+    const kept = new Map([...readPack(published.bytes).entries].filter(([, entry]) => isContract(entry) || isMigration(entry)))
+    const lost = kept.size ? compare(kept, readPack(build(name, path)).entries).filter(item => item.stop && kept.has(item.id)) : []
+    for (const item of lost) console.log(`::error title=Published compatibility::${name} ${describe(item)}, compared with ${published.version}`)
     if (lost.length) failed = true
-    else console.log(`${name} keeps the contracts of ${published.version}`)
-  } catch (error) { failed = true; console.log(`::error title=Published contract::${name}: ${error.message.replace(/\s*\n\s*/g, ' ')}`) }
+    else console.log(`${name} keeps the contracts and migrations of ${published.version}`)
+  } catch (error) { failed = true; console.log(`::error title=Published compatibility::${name}: ${error.message.replace(/\s*\n\s*/g, ' ')}`) }
 }
-if (failed) console.log('Installed modules call these contracts. Keep the published method and add a new one beside it.')
+if (failed) console.log('Installed modules call these contracts and installed databases ran these migrations. Keep what is published and add a new method or migration beside it.')
 process.exitCode = failed ? 1 : 0

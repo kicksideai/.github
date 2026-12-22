@@ -1,10 +1,10 @@
-name: Published contract check tests
+name: Published compatibility check tests
 
 'on':
   pull_request:
     paths:
-    - actions/published-contracts/**
-    - .github/workflows/published-contracts-test.yml
+    - actions/published-compatibility/**
+    - .github/workflows/published-compatibility-test.yml
 
 permissions:
   contents: read
@@ -26,5 +26,5 @@ jobs:
       with:
         node-version: '22'
     - name: Run the check's tests
-      working-directory: actions/published-contracts
+      working-directory: actions/published-compatibility
       run: node --test

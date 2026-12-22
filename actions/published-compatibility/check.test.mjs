@@ -53,7 +53,7 @@ async function hub(t, published, change = () => {}) {
 }
 
 const run = ({ root, wippy }, url) => new Promise(done => {
-  execFile(process.execPath, [join(here, 'check.mjs')], { env: { PATH: process.env.PATH, CONTRACTS_ROOT: root, CONTRACTS_HUB: url, CONTRACTS_WIPPY: wippy } },
+  execFile(process.execPath, [join(here, 'check.mjs')], { env: { PATH: process.env.PATH, COMPAT_ROOT: root, COMPAT_HUB: url, COMPAT_WIPPY: wippy } },
     (error, stdout, stderr) => done({ code: error?.code ?? 0, text: stdout + stderr }))
 })
 
@@ -61,7 +61,7 @@ test('a module that keeps and extends its contracts passes', async t => {
   const now = { ...PUBLISHED, 's:store': contract(method('get', { type: 'object', properties: { more: { type: 'string' } } }), method('put'), method('list')), 's:default': binding('get', 'put', 'list') }
   const { url, requests } = await hub(t, { sample: pack(PUBLISHED) })
   const { code, text } = await run(repository(t, { sample: { entries: now } }), url)
-  assert.equal(code, 0, text); assert.match(text, /acme\/sample keeps the contracts of 1\.2\.3/)
+  assert.equal(code, 0, text); assert.match(text, /acme\/sample keeps the contracts and migrations of 1\.2\.3/)
   assert.ok(requests.every(request => !request.headers.authorization))
 })
 test('a removed method fails and is named, in the contract and in its binding', async t => {
@@ -76,7 +76,16 @@ test('a narrower input, a new required field and a removed contract fail', async
   const { code, text } = await run(repository(t, { narrow: { entries: closed }, demand: { entries: demanding }, gone: { entries: NAMESPACE } }), url)
   assert.equal(code, 1); assert.match(text, /acme\/narrow s:store .*narrower/); assert.match(text, /acme\/demand s:store .*required now/); assert.match(text, /acme\/gone s:store: the published entry is gone/)
 })
-test('changes outside contracts are left to the release', async t => {
+test('a changed or removed migration fails, a new one passes', async t => {
+  const step = (source, timestamp = '2026-10-01T00:00:00Z') => ({ kind: 'function.lua', meta: { type: 'migration', timestamp }, data: { source } })
+  const old = { ...PUBLISHED, 's:01_init': step('create') }
+  const { url } = await hub(t, { grown: pack(old), edited: pack(old), folded: pack(old) })
+  const grown = await run(repository(t, { grown: { entries: { ...old, 's:02_next': step('alter', '2026-10-02T00:00:00Z') } } }), url)
+  assert.equal(grown.code, 0, grown.text)
+  const { code, text } = await run(repository(t, { edited: { entries: { ...PUBLISHED, 's:01_init': step('create wider') } }, folded: { entries: PUBLISHED } }), url)
+  assert.equal(code, 1); assert.match(text, /acme\/edited s:01_init: a published migration was changed/); assert.match(text, /acme\/folded s:01_init: /)
+})
+test('changes outside contracts and migrations are left to the release', async t => {
   const page = { 's:page': { kind: 'registry.entry', meta: { type: 'view.page' }, data: {} } }
   const { url } = await hub(t, { sample: pack({ ...PUBLISHED, ...page }) })
   const { code, text } = await run(repository(t, { sample: { entries: PUBLISHED } }), url)
