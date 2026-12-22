@@ -31,9 +31,7 @@ jobs:
       (github.event.issue.pull_request &&
       (github.event.comment.body == 'recheck' ||
       github.event.comment.body == 'I have read and agree to the KickSide Individual Contributor License Agreement, Version 1.0.'))
-    runs-on: kickside-k3s
-    container:
-      image: ${{ vars.RUNNER_TOOLS_IMAGE }}
+    runs-on: ubuntu-24.04
     steps:
     - name: Check organization membership
       id: membership
