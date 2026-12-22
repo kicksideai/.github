@@ -1,0 +1,24 @@
+name: Public source
+description: Verify that the committed tree holds no private working material, that every internal/ directory of a module declares its files as private entries, and that every module names the repository's licence.
+
+inputs:
+  root:
+    description: Repository root to check
+    default: .
+  license:
+    description: Licence identifier of the modules in .github/modules.json
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      with:
+        node-version: 22
+    - name: Check public source
+      shell: bash
+      env:
+        SOURCE_ROOT: ${{ inputs.root }}
+        SOURCE_LICENSE: ${{ inputs.license }}
+        SOURCE_TOOL: ${{ github.action_path }}/public_source.mjs
+      run: node "$SOURCE_TOOL"
