@@ -1,0 +1,30 @@
+name: CLA workflow tests
+
+'on':
+  pull_request:
+    paths:
+    - .github/workflows/cla.yml
+    - .github/workflows/cla-test.yml
+    - tests/cla-workflow.test.mjs
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  signature-store:
+    runs-on: kickside-k3s
+    container:
+      image: ${{ vars.RUNNER_TOOLS_IMAGE }}
+    steps:
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      with:
+        node-version: 22
+    - name: Run the pinned action against a local signature store
+      run: node --test tests/cla-workflow.test.mjs
