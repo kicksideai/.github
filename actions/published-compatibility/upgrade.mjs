@@ -95,8 +95,15 @@ function closure(entries, ids) {
     out.set(id, entry)
     pending.push(...(entry.meta.depends_on ?? []).filter(item => item.includes(':') && !item.startsWith('ns:')))
     pending.push(...Object.values(entry.data.imports ?? {}), ...(entry.data.security?.policies ?? []))
-    // wake.lua calls this notifier by string literal rather than through imports.
-    if (id === 'kickside.core.jobs.persist:wake' && entries.has('kickside.core.jobs.persist:pool_nudge')) pending.push('kickside.core.jobs.persist:pool_nudge')
+    // Include same-namespace function.lua entries named by literal in modules that call funcs dynamically.
+    if (entry.data?.source && (entry.data.modules ?? []).includes('funcs')) {
+      const prefix = `${id.split(':')[0]}:`
+      for (const [, target] of entry.data.source.matchAll(/["']([a-z][a-z0-9._-]*:[a-z][a-z0-9._-]*)["']/g)) {
+        if (!target.startsWith(prefix)) continue
+        const found = entries.get(target)
+        if (found && found.kind === 'function.lua' && KINDS.has(found.kind)) pending.push(target)
+      }
+    }
   }
   for (const [id, entry] of entries) if (entry.kind === 'env.variable' || entry.kind === 'registry.entry') out.set(id, entry)
   return out
