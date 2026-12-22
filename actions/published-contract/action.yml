@@ -1,0 +1,28 @@
+name: Published contract
+description: Compare the registry entries of a repository's modules with their newest version on the Hub, and refuse removed entries, renamed endpoints, narrowed schemas and new settings without a default. Needs wippy on the path.
+
+inputs:
+  root:
+    description: Repository root to check
+    default: .
+  modules:
+    description: Module identities to compare, separated by spaces; empty compares every module of .github/modules.json
+    default: ''
+  accepted:
+    description: File of accepted changes, a list of { module, published, id, code, path, reason }
+    default: .github/accepted-contract-changes.json
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      with:
+        node-version: 22
+    - name: Compare with the published versions
+      shell: bash
+      env:
+        CONTRACT_ROOT: ${{ inputs.root }}
+        CONTRACT_MODULES: ${{ inputs.modules }}
+        CONTRACT_ACCEPTED: ${{ inputs.accepted }}
+        CONTRACT_TOOL: ${{ github.action_path }}/published_contract.mjs
+      run: node "$CONTRACT_TOOL"
