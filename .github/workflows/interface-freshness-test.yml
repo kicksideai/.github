@@ -1,0 +1,27 @@
+name: Interface freshness check tests
+
+'on':
+  pull_request:
+    paths:
+    - actions/interface-freshness/**
+    - .github/workflows/interface-freshness-test.yml
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  unittest:
+    runs-on: kickside-k3s
+    container:
+      image: ${{ vars.RUNNER_TOOLS_IMAGE }}
+    steps:
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      with:
+        persist-credentials: false
+    - name: Run interface freshness tests
+      working-directory: actions/interface-freshness
+      run: node --test interface_freshness.test.mjs
