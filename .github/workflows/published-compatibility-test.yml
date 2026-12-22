@@ -24,10 +24,13 @@ jobs:
         env:
           POSTGRES_USER: kickside
           POSTGRES_PASSWORD: kickside
-        options: --health-cmd "pg_isready -U kickside" --health-interval 5s --health-timeout 5s --health-retries 10
+          POSTGRES_DB: postgres
+        ports:
+        - 5433:5432
+        options: --health-cmd "pg_isready -U kickside -d postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      PGHOST: postgres
-      PGPORT: '5432'
+      PGHOST: 127.0.0.1
+      PGPORT: '5433'
       PGUSER: kickside
       PGPASSWORD: kickside
     steps:
