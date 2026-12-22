@@ -18,11 +18,11 @@ runs:
         LEGAL_ROOT: ${{ inputs.root }}
         LEGAL_BASE: ${{ inputs.base }}
         LEGAL_CACHE: ${{ runner.temp }}/legal-cache
-        LEGAL_TOOL: ${{ github.action_path }}/notices.py
+        LEGAL_TOOL: ${{ github.action_path }}/notices.mjs
       run: |
         set -euo pipefail
         args=(--root "$LEGAL_ROOT" --cache "$LEGAL_CACHE" --check)
         if [ -n "$LEGAL_BASE" ]; then
           args+=(--base "$LEGAL_BASE")
         fi
-        python3 "$LEGAL_TOOL" "${args[@]}"
+        node "$LEGAL_TOOL" "${args[@]}"
