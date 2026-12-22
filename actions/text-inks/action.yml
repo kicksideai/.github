@@ -25,5 +25,5 @@ runs:
         INKS_SOURCES: ${{ inputs.sources }}
         INKS_PAGE_SOURCES: ${{ inputs.page-sources }}
         INKS_ALIASES: ${{ inputs.aliases }}
-        INKS_TOOL: ${{ github.action_path }}/text_inks.py
-      run: python3 "$INKS_TOOL"
+        INKS_TOOL: ${{ github.action_path }}/text_inks.mjs
+      run: node "$INKS_TOOL"

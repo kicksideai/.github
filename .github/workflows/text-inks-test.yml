@@ -24,4 +24,4 @@ jobs:
         persist-credentials: false
     - name: Run the check's tests
       working-directory: actions/text-inks
-      run: python3 -m unittest -v test_text_inks
+      run: node --test text_inks.test.mjs
