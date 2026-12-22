@@ -1,0 +1,24 @@
+name: Published contracts
+description: Verify that every module keeps the contract methods, inputs and answers of its latest version on the public Hub. Needs a Wippy CLI on PATH, for example from setup-wippy.
+
+inputs:
+  root:
+    description: Repository root to check; it holds .github/modules.json
+    default: .
+  hub-url:
+    description: Wippy Hub base URL
+    default: https://hub.wippy.ai
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      with:
+        node-version: '22'
+    - name: Compare contracts with the published modules
+      shell: bash
+      env:
+        CONTRACTS_ROOT: ${{ inputs.root }}
+        CONTRACTS_HUB: ${{ inputs.hub-url }}
+        CONTRACTS_TOOL: ${{ github.action_path }}/check.mjs
+      run: node "$CONTRACTS_TOOL"
