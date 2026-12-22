@@ -12,14 +12,11 @@ const wippy = process.env.CONTRACT_WIPPY ?? 'wippy'
 const hub = 'https://hub.wippy.ai'
 const module = 'kickside/doc2md'
 
-function workspace(t) {
-  const root = mkdtempSync(join(tmpdir(), 'contract-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  mkdirSync(join(root, '.github'))
-  mkdirSync(join(root, 'one/src/static'), { recursive: true })
-  writeFileSync(join(root, '.github/modules.json'), JSON.stringify({ modules: { one: { organization: 'kickside', module: 'doc2md', embed: ['kickside.doc2md:files'] } } }))
-  writeFileSync(join(root, 'one/wippy.yaml'), 'organization: kickside\nmodule: doc2md\nversion: 0.0.0\n')
-  writeFileSync(join(root, 'one/src/_index.yaml'), `version: "1.0"
+const workspace = t => repository(t, {
+  '.github/modules.json': JSON.stringify({ modules: { one: { organization: 'kickside', module: 'doc2md', embed: ['kickside.doc2md:files'] } } }),
+  'one/wippy.yaml': 'organization: kickside\nmodule: doc2md\nversion: 0.0.0\n',
+  'one/src/static/a.txt': '',
+  'one/src/_index.yaml': `version: "1.0"
 namespace: kickside.doc2md
 entries:
   - name: files
@@ -28,9 +25,8 @@ entries:
   - name: router
     kind: ns.requirement
     default: app:api
-`)
-  return root
-}
+`,
+}).root
 
 const checkOf = (root, env) => spawnSync(process.execPath, [fileURLToPath(new URL('./published_contract.mjs', import.meta.url))],
   { env: { ...process.env, CONTRACT_ROOT: root, CONTRACT_WIPPY: wippy, ...env }, encoding: 'utf8' })
