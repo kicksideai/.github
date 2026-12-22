@@ -95,6 +95,8 @@ function closure(entries, ids) {
     out.set(id, entry)
     pending.push(...(entry.meta.depends_on ?? []).filter(item => item.includes(':') && !item.startsWith('ns:')))
     pending.push(...Object.values(entry.data.imports ?? {}), ...(entry.data.security?.policies ?? []))
+    // wake.lua calls this notifier by string literal rather than through imports.
+    if (id === 'kickside.core.jobs.persist:wake' && entries.has('kickside.core.jobs.persist:pool_nudge')) pending.push('kickside.core.jobs.persist:pool_nudge')
   }
   for (const [id, entry] of entries) if (entry.kind === 'env.variable' || entry.kind === 'registry.entry') out.set(id, entry)
   return out
