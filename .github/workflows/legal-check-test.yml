@@ -24,4 +24,4 @@ jobs:
         persist-credentials: false
     - name: Run notices tests
       working-directory: actions/legal-check
-      run: python3 -m unittest -v test_notices
+      run: node --test notices.test.mjs
