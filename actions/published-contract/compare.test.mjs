@@ -27,6 +27,10 @@ test('every published entry stays, with its kind', () => {
   assert.deepEqual(after(next => { next['s:trait'].kind = 'function.lua' }), ['s:trait kind_changed'])
 })
 
+test('a published entry stays public', () => {
+  assert.deepEqual(after(next => { next['s:tool'].meta.private = true }), ['s:tool made_private /meta/private'])
+})
+
 test('endpoints, settings, events and traits keep what others rely on', () => {
   assert.deepEqual(after(next => { next['s:api'].data = { method: 'POST', path: '/renamed' } }), ['s:api endpoint_changed /method', 's:api endpoint_changed /path'])
   assert.deepEqual(after(next => { next['s:scope'].data = {} }), ['s:scope requirement_default_removed /default'])

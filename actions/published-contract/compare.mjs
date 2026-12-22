@@ -129,11 +129,14 @@ function entryChanges(old, now) {
   return found
 }
 
+export const isPrivate = entry => entry?.meta?.private === true
+
 // Entries are { id: { kind, meta, data } }. A finding is a change that an installation or a consumer of the published version notices.
 export function compare(published, source) {
   const findings = []
   for (const [id, entry] of Object.entries(published)) {
     const changes = has(source, id) ? entryChanges(entry, source[id]) : [['removed_id', '']]
+    if (has(source, id) && !isPrivate(entry) && isPrivate(source[id])) changes.push(['made_private', '/meta/private'])
     for (const [code, path] of changes) findings.push({ id, code, path })
   }
   for (const [id, entry] of Object.entries(source)) {
