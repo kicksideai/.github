@@ -1,0 +1,22 @@
+name: Repository rules
+description: Verify the packaging rules that every module of a KickSide repository keeps before it is published.
+
+inputs:
+  root:
+    description: Repository root to check; it holds .github/modules.json
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      with:
+        node-version: 22
+    - name: Check repository rules
+      shell: bash
+      env:
+        RULES_ROOT: ${{ inputs.root }}
+        RULES_DIR: ${{ github.action_path }}
+      run: |
+        npm ci --prefix "$RULES_DIR" --ignore-scripts --no-audit --no-fund
+        node "$RULES_DIR/repo-rules.mjs"
