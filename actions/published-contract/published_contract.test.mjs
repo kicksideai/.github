@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { NotChecked, changedModules, entriesOf, newestVersion, usesOf, withoutUnusedPrivate } from './published_contract.mjs'
+import { NotChecked, changedModules, consumerCheckouts, entriesOf, newestVersion, usesOf, withoutUnusedPrivate } from './published_contract.mjs'
 
 const wippy = process.env.CONTRACT_WIPPY ?? 'wippy'
 const hub = 'https://hub.wippy.ai'
@@ -48,7 +48,7 @@ function repository(t, files) {
     git('commit', '-qm', 'change')
     return git('rev-parse', 'HEAD')
   }
-  git('init', '-q')
+  git('init', '-q', '-b', 'main')
   return { root, commit, first: commit(files) }
 }
 
@@ -81,6 +81,7 @@ test('a module that the Hub does not know has no contract yet, and a Hub that do
   assert.equal(silent.status, 2, silent.stdout + silent.stderr)
   assert.match(silent.stdout, /kickside\/doc2md: not checked, the Hub does not answer/)
   assert.doesNotMatch(silent.stdout, /findings/)
+  assert.match(silent.stdout, /title=Not checked.*running the job again is enough/)
 })
 
 test('a published version that cannot be installed leaves the module unchecked', async t => {
@@ -111,4 +112,19 @@ test('a private entry may go unless something outside its module names it', asyn
   const rest = await withoutUnusedPrivate(findings, published, { root, path: 'one', acceptedFile: 'accepted.json', consumers: async () => [{ name: 'other', checkout: other.root }] })
   assert.deepEqual(rest.map(({ id, uses }) => [id, uses]), [['s:used', ['two/a.lua:1']], ['s:remote', ['other/src/_index.yaml:1']], ['s:public', undefined]])
   assert.deepEqual(await usesOf('s:none', root), [])
+})
+
+test('another repository is read at a commit that the output names', async t => {
+  const { root, commit, first } = repository(t, { 'a.lua': 'call("s:used")' })
+  const second = commit({ 'a.lua': '' })
+  execFileSync('git', ['config', 'uploadpack.allowAnySHA1InWant', 'true'], { cwd: root })
+  const uses = async address => {
+    const work = mkdtempSync(join(tmpdir(), 'contract-')), lines = []
+    t.after(() => rmSync(work, { recursive: true, force: true }))
+    const [{ checkout }] = await consumerCheckouts([address], work, line => lines.push(line))()
+    return { found: await usesOf('s:used', checkout), named: lines.join().split(' ').at(-1) }
+  }
+  assert.deepEqual(await uses(root), { found: [], named: second })
+  assert.deepEqual(await uses(`${root}#${first}`), { found: ['a.lua:1'], named: first })
+  await assert.rejects(uses(join(root, 'none')), NotChecked)
 })

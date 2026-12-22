@@ -12,7 +12,7 @@ inputs:
     description: Commit to compare with; only modules that change since then are checked, which needs the history. Empty checks all
     default: ''
   consumers:
-    description: Git addresses, separated by spaces, where a changed private entry is looked up besides this repository
+    description: Git addresses, separated by spaces, where a changed private entry is looked up besides this repository; the main branch, or the commit of address#commit. The output names the commit
     default: ''
   hub-url:
     description: Wippy Hub base URL

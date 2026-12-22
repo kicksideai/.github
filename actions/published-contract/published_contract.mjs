@@ -65,14 +65,23 @@ export async function usesOf(id, checkout, except = []) {
   return found.split('\n').map(line => /^HEAD:(.*?:\d+):(.*)$/.exec(line)).filter(match => match && name.test(match[2])).map(match => match[1])
 }
 
-// Other repositories of the organization, cloned when the first private entry has to be looked up in them.
-function consumerCheckouts(urls, directory) {
-  let clones
-  return () => (clones ??= Promise.all(urls.map(async (url, index) => {
-    const checkout = join(directory, `consumer-${index}`)
-    await run('git', ['clone', '-q', '--depth', '1', url, checkout]).catch(error => { throw new NotChecked(`${url} cannot be read: ${error.stderr.trim()}`) })
-    return { name: posix.basename(url, '.git'), checkout }
-  })))
+// The main branch of other repositories, or the commit given as `address#commit`, fetched when the first private entry has to be
+// looked up in them. The output names each commit, which makes a later answer comparable with this one.
+export function consumerCheckouts(addresses, directory, log = console.log) {
+  let checkouts
+  const checkOut = async (address, index) => {
+    const [url, commit = 'refs/heads/main'] = address.split('#'), checkout = join(directory, `consumer-${index}`), name = posix.basename(url, '.git')
+    try {
+      await run('git', ['init', '-q', checkout])
+      await git(checkout, 'fetch', '-q', '--depth', '1', url, commit)
+      await git(checkout, 'update-ref', 'HEAD', 'FETCH_HEAD')
+    } catch (error) {
+      throw new NotChecked(`${url} cannot be read: ${error.stderr.trim()}`)
+    }
+    log(`Private entries are looked up in ${name} at ${(await git(checkout, 'rev-parse', 'HEAD')).trim()}`)
+    return { name, checkout }
+  }
+  return () => (checkouts ??= Promise.all(addresses.map(checkOut)))
 }
 
 // A private entry belongs to its module, which may change or remove it, unless something outside the module names it.
@@ -128,7 +137,7 @@ async function main({ root, wippy, hub, base, acceptedFile, only, consumers: url
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
-  if (unchecked) console.log(`::error title=Not checked::${unchecked} of ${modules.length} modules could not be compared with the Hub. This says nothing about the change; run the job again.`)
+  if (unchecked) console.log(`::error title=Not checked::${unchecked} of ${modules.length} modules could not be compared. This is no defect of the change: running the job again is enough.`)
   process.exitCode = failed ? 1 : unchecked ? 2 : 0
 }
 
