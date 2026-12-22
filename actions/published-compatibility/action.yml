@@ -9,7 +9,7 @@ inputs:
     description: Wippy Hub base URL
     default: https://hub.wippy.ai
   upgrade:
-    description: Also update a database from a published version of each module to the checked-out source, on SQLite and PostgreSQL, with the recipes in <module>/test/migrations. Needs PostgreSQL with createdb and dropdb, reached through PGHOST, PGPORT, PGUSER and PGPASSWORD.
+    description: Also update a database from a published version of each module to the checked-out source, on SQLite and PostgreSQL, with the recipes in <module>/test/migrations. Needs PostgreSQL with createdb and dropdb, reached through PGHOST, PGPORT, PGUSER and PGPASSWORD. Known gap: a migration that creates something new while rewriting existing rows is not flagged automatically because the snapshot rule checks only changed published tables and schema-less migrations.
     default: 'false'
   modules:
     description: Space separated module names (organization/module) for the update; all modules when empty
