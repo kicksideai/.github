@@ -67,9 +67,11 @@ function checkModule(tree, directory, listed) {
   const source = posix.join(directory, manifest.directories?.src ?? 'src') + '/'
   const places = new Map()
   const filesystems = new Set()
+  const definitions = []
   for (const { entry, id, at: place } of entries(tree, source)) {
     if (places.has(id)) findings.push(`${place}: entry ${id} is also declared at ${places.get(id)}`)
     else places.set(id, place)
+    if (entry.kind === 'ns.definition') definitions.push(`${id} (${place})`)
     if (entry.kind === 'fs.directory') {
       filesystems.add(id)
       if (!entry.auto_init && !embed.has(id)) findings.push(`${place}: ${id} is a directory that embed does not list`)
@@ -77,6 +79,9 @@ function checkModule(tree, directory, listed) {
     if (entry.kind === 'ns.dependency' && (typeof entry.version !== 'string' || !entry.version.trim() || EXACT_VERSION.test(entry.version))) {
       findings.push(`${place}: ${id} asks for version ${entry.version ?? '(none)'}, expected a range or '*'`)
     }
+  }
+  if (definitions.length !== 1) {
+    report(`expected exactly one ns.definition, found ${definitions.length} (${definitions.join(', ') || 'none'})`)
   }
   for (const id of embed) {
     if (!filesystems.has(id)) report(`embed names ${id}, which is no fs.directory of the module`)

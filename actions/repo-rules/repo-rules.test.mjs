@@ -93,3 +93,10 @@ test('an entry id is declared once in a module', () => {
   found(repository({ 'notes/src/more/_index.yaml': 'namespace: acme.notes\nentries:\n  - name: definition\n    kind: registry.entry\n' }),
     /^notes\/src\/more\/_index\.yaml:3: entry acme\.notes:definition is also declared at notes\/src\/_index\.yaml:4/)
 })
+
+test('a module declares exactly one ns.definition', () => {
+  found(edit('notes/src/_index.yaml', '    kind: ns.definition\n', '    kind: registry.entry\n'),
+    /^notes\/wippy\.yaml: expected exactly one ns\.definition, found 0 \(none\)/)
+  found(repository({ 'notes/src/more/_index.yaml': 'namespace: acme.notes.more\nentries:\n  - name: definition\n    kind: ns.definition\n' }),
+    /^notes\/wippy\.yaml: expected exactly one ns\.definition, found 2 \(acme\.notes:definition .*, acme\.notes\.more:definition .*\)/)
+})
