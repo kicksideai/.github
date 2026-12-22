@@ -43,10 +43,14 @@ entries:
     source: file://recipe.lua
     modules: [json, sql, time, uuid]
     imports: {test: 'wippy.test:test'}
+  - name: report_fs
+    kind: fs.directory
+    directory: .
+    auto_init: true
   - name: suite
     kind: function.lua
     source: file://suite.lua
     method: run
     meta: {type: test, suite: upgrade, timeout: 600s}
-    modules: [funcs, json, sql]
+    modules: [fs, funcs, json, sql]
     imports: {test: 'wippy.test:test', plan: 'app:plan', recipe: 'app:recipe'}

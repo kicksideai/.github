@@ -96,7 +96,7 @@ function closure(entries, ids) {
     pending.push(...(entry.meta.depends_on ?? []).filter(item => item.includes(':') && !item.startsWith('ns:')))
     pending.push(...Object.values(entry.data.imports ?? {}), ...(entry.data.security?.policies ?? []))
   }
-  for (const [id, entry] of entries) if (entry.kind === 'env.variable') out.set(id, entry)
+  for (const [id, entry] of entries) if (entry.kind === 'env.variable' || entry.kind === 'registry.entry') out.set(id, entry)
   return out
 }
 
@@ -138,33 +138,34 @@ function update(work, engine, start, end, recipe) {
   const database = `upgrade_${randomBytes(12).toString('hex')}`
   const server = pg()
   const libpq = { ...env, PGHOST: server.host, PGPORT: String(server.port), PGUSER: server.username, PGPASSWORD: server.password }
-  if (engine === 'sqlite') config.override = { 'app:db:file': join(work, 'database.sqlite') }
+  const reportPath = join(work, 'report.json')
+  const common = { 'app:report_fs:directory': work }
+  if (engine === 'sqlite') config.override = { ...common, 'app:db:file': join(work, 'database.sqlite') }
   else {
-    config.override = { 'app:db:kind': 'db.sql.postgres', 'app:db:host': server.host, 'app:db:port': server.port, 'app:db:database': database, 'app:db:username': server.username, 'app:db:password': server.password, 'app:db:options.sslmode': 'disable' }
+    config.override = { ...common, 'app:db:kind': 'db.sql.postgres', 'app:db:host': server.host, 'app:db:port': server.port, 'app:db:database': database, 'app:db:username': server.username, 'app:db:password': server.password, 'app:db:options.sslmode': 'disable' }
     command('createdb', [database], work, libpq)
   }
   writeFileSync(join(work, '.wippy.yaml'), JSON.stringify(config))
   writeFileSync(join(folder, 'recipe.lua'), recipe?.text ?? 'return {}\n')
   try {
-    let tables = []; const steps = []
+    let tables = []; let steps = []
     for (const [phase, side] of [['baseline', start], ['update', end]]) {
+      rmSync(reportPath, { force: true })
       writeEntries(folder, side.entries)
       const plan = JSON.stringify({ phase, baseline: start.ids, added: end.ids, tables })
       writeFileSync(join(folder, 'plan.lua'), `local json = require("json")\nreturn json.decode([=[${plan}]=])\n`)
       let output
       try { output = command(wippy, ['test'], work, env) } catch (error) { error.message = `${engine}, ${phase}: the migrations or the recipe fail`; throw error }
       if (/FAILED|No tests found/.test(output) || !output.includes('PASSED')) throw Object.assign(new Error(`${engine}, ${phase}: the migrations or the recipe fail`), { output })
-      for (const line of output.split('\n')) {
-        const at = line.indexOf('@@')
-        if (at < 0) continue
-        const [tag, ...rest] = line.slice(at + 2).trim().split(' ')
-        if (tag === 'tables') tables = rest.join(' ').split(',').filter(Boolean)
-        if (tag === 'step') steps.push(JSON.parse(rest.join(' ')))
-      }
+      if (!existsSync(reportPath)) throw Object.assign(new Error(`${engine}, ${phase}: the suite did not write report.json`), { output })
+      const data = JSON.parse(readFileSync(reportPath, 'utf8'))
+      if (phase === 'baseline') tables = data.tables ?? []
+      else steps = data.steps ?? []
     }
     if (steps.length !== end.ids.length) throw new Error(`${engine}: the update reports ${steps.length} of ${end.ids.length} migrations`)
     return steps
   } finally {
+    rmSync(reportPath, { force: true })
     if (engine !== 'sqlite') command('dropdb', ['--force', database], work, libpq)
     for (const file of readdirSync(work).filter(name => name.startsWith('database.sqlite'))) rmSync(join(work, file))
   }

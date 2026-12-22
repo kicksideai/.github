@@ -1,9 +1,17 @@
 local test = require("test")
+local fs = require("fs")
 local funcs = require("funcs")
 local json = require("json")
 local sql = require("sql")
 local plan = require("plan")
 local recipe = require("recipe")
+
+local function write_report(payload)
+    local volume, err = fs.get("app:report_fs")
+    if err then error(tostring(err)) end
+    local _, write_err = volume:writefile("report.json", json.encode(payload))
+    if write_err then error(tostring(write_err)) end
+end
 
 local function with_db(work)
     local db, err = sql.get("app:db")
@@ -67,7 +75,7 @@ local function report(id, before, after)
         if before[name] == nil then any = true end
     end
     table.sort(changed)
-    print("@@step " .. json.encode({ id = id, schema = any, changed = table.concat(changed, ",") }))
+    return { id = id, schema = any, changed = table.concat(changed, ",") }
 end
 
 local function define_tests()
@@ -80,18 +88,20 @@ local function define_tests()
                 local names = {}
                 for name in pairs(with_db(schema)) do table.insert(names, name) end
                 table.sort(names)
-                print("@@tables " .. table.concat(names, ","))
+                write_report({ tables = names })
                 return
             end
             local published = {}
             for _, name in ipairs(plan.tables) do published[name] = true end
             plan.published_tables = published
+            local steps = {}
             for _, id in ipairs(plan.added) do
                 if recipe.before and recipe.before[id] then with_db(recipe.before[id]) end
                 local before = with_db(schema)
                 migrate(id)
-                report(id, before, with_db(schema))
+                table.insert(steps, report(id, before, with_db(schema)))
             end
+            write_report({ steps = steps })
             hook("check")
             hook("upgraded")
             for _, id in ipairs(plan.added) do migrate(id) end
