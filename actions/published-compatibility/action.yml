@@ -8,6 +8,12 @@ inputs:
   hub-url:
     description: Wippy Hub base URL
     default: https://hub.wippy.ai
+  upgrade:
+    description: Also update a database from a published version of each module to the checked-out source, on SQLite and PostgreSQL, with the recipes in <module>/test/migrations. Needs PostgreSQL with createdb and dropdb, reached through PGHOST, PGPORT, PGUSER and PGPASSWORD.
+    default: 'false'
+  modules:
+    description: Space separated module names (organization/module) for the update; all modules when empty
+    default: ''
 
 runs:
   using: composite
@@ -21,4 +27,13 @@ runs:
         COMPAT_ROOT: ${{ inputs.root }}
         COMPAT_HUB: ${{ inputs.hub-url }}
         COMPAT_TOOL: ${{ github.action_path }}/check.mjs
+      run: node "$COMPAT_TOOL"
+    - name: Update from the published versions
+      if: inputs.upgrade == 'true'
+      shell: bash
+      env:
+        COMPAT_ROOT: ${{ inputs.root }}
+        COMPAT_HUB: ${{ inputs.hub-url }}
+        COMPAT_MODULES: ${{ inputs.modules }}
+        COMPAT_TOOL: ${{ github.action_path }}/upgrade.mjs
       run: node "$COMPAT_TOOL"

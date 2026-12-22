@@ -18,6 +18,18 @@ jobs:
     runs-on: kickside-k3s
     container:
       image: ${{ vars.RUNNER_TOOLS_IMAGE }}
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: kickside
+          POSTGRES_PASSWORD: kickside
+        options: --health-cmd "pg_isready -U kickside" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: postgres
+      PGPORT: '5432'
+      PGUSER: kickside
+      PGPASSWORD: kickside
     steps:
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       with:
@@ -25,6 +37,9 @@ jobs:
     - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
       with:
         node-version: '22'
+    - uses: ./actions/setup-wippy
+      with:
+        version: 0.3.76a
     - name: Run the check's tests
       working-directory: actions/published-compatibility
       run: node --test
