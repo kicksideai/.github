@@ -14,6 +14,9 @@ inputs:
   modules:
     description: Space separated module names (organization/module) for the update; all modules when empty
     default: ''
+  upgrade-versions:
+    description: Number of most recent published versions to include in the rolling upgrade check window
+    default: '5'
 
 runs:
   using: composite
@@ -35,5 +38,6 @@ runs:
         COMPAT_ROOT: ${{ inputs.root }}
         COMPAT_HUB: ${{ inputs.hub-url }}
         COMPAT_MODULES: ${{ inputs.modules }}
+        COMPAT_UPGRADE_VERSIONS: ${{ inputs.upgrade-versions }}
         COMPAT_TOOL: ${{ github.action_path }}/upgrade.mjs
       run: node "$COMPAT_TOOL"

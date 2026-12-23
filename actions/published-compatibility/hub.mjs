@@ -20,6 +20,35 @@ async function read(path) {
   return Buffer.from(await response.arrayBuffer())
 }
 
+function parseVersion(version) {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/.exec(String(version))
+  if (!match) return null
+  return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]), pre: match[4] ?? '' }
+}
+
+function compareVersionDesc(a, b) {
+  const x = parseVersion(a.version); const y = parseVersion(b.version)
+  if (x && y) {
+    if (x.major !== y.major) return y.major - x.major
+    if (x.minor !== y.minor) return y.minor - x.minor
+    if (x.patch !== y.patch) return y.patch - x.patch
+    if (x.pre !== y.pre) return !x.pre ? -1 : !y.pre ? 1 : y.pre.localeCompare(x.pre)
+  }
+  return String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')) || String(b.version).localeCompare(String(a.version))
+}
+
+// Up to `limit` most recent non-yanked published versions (newest first, keeping latest_version at index 0 when listed).
+export async function publishedVersions(name, limit = 5) {
+  const raw = await read(`/api/v1/modules/${name}?include=versions`)
+  if (!raw) return []
+  const data = JSON.parse(raw)
+  const latest = data.latest_version
+  if (!Array.isArray(data.versions)) return latest ? [latest] : []
+  const active = data.versions.filter(item => item && item.version && !item.yanked).sort(compareVersionDesc).map(item => item.version)
+  const unique = [...new Set(latest ? [latest, ...active] : active)]
+  return unique.slice(0, Math.max(1, limit))
+}
+
 // The named version of a module, or its latest one. Returns null for a module without a published version.
 export async function published(name, wanted) {
   let version = wanted
