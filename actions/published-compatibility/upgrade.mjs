@@ -40,7 +40,10 @@ const once = (key, make) => { if (!cache.has(key)) cache.set(key, make()); retur
 
 const release = (name, version) => once(`${name}@${version ?? ''}`, async () => {
   const found = await published(name, version)
-  return found && { version: found.version, entries: readPack(found.bytes).entries }
+  if (!found) return null
+  const entry = { version: found.version, entries: readPack(found.bytes).entries }
+  if (!version) cache.set(`${name}@${found.version}`, Promise.resolve(entry))
+  return entry
 })
 const source = name => once(`${name}@source`, async () => ({ entries: readPack(build(root, name, local.get(name))).entries }))
 

@@ -12,7 +12,7 @@ const ANSWER_MS = 60000
 // Returns null when the Hub says that it does not hold the resource.
 async function read(path) {
   let response
-  try { response = await fetch(`${hub}${path}`, { signal: AbortSignal.timeout(ANSWER_MS) }) } catch (error) {
+  try { response = await fetch(`${hub}${path}`, { headers: { connection: 'close' }, signal: AbortSignal.timeout(ANSWER_MS) }) } catch (error) {
     throw new Error(`the Hub at ${hub} cannot be reached: ${error.cause?.message ?? error.message}`)
   }
   if (response.status === 404) return null
