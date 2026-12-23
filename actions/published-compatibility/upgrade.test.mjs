@@ -115,3 +115,57 @@ test('a recipe that covers a migration the update does not run is red', async t 
   const { code, text } = await run(t, { '01_items': CREATE }, { old: recipe('01_items') })
   assert.equal(code, 1, text); assert.match(text, /which the update from 1\.0\.0 does not run/)
 })
+
+async function multiHub(t, releases, latest) {
+  const packs = new Map()
+  for (const [version, steps] of Object.entries(releases)) {
+    const dir = repository(steps); t.after(() => rmSync(dir, { recursive: true, force: true }))
+    packs.set(version, build(dir, 'acme/shop', 'shop'))
+  }
+  const server = createServer((request, response) => {
+    const url = new URL(request.url, 'http://127.0.0.1')
+    const send = body => { response.writeHead(200); response.end(Buffer.isBuffer(body) ? body : JSON.stringify(body)) }
+    if (url.pathname === '/api/v1/modules/acme/shop') {
+      const includeVersions = url.searchParams.get('include') === 'versions'
+      return send(includeVersions ? { latest_version: latest, versions: Object.keys(releases).map(version => ({ version, yanked: false })) } : { latest_version: latest })
+    }
+    const match = /^\/api\/v1\/modules\/acme\/shop\/versions\/([^/]+)(\/download)?$/.exec(url.pathname)
+    if (match && packs.has(match[1])) {
+      const bytes = packs.get(match[1])
+      return send(match[2] ? bytes : { version: match[1], digest: createHash('sha256').update(bytes).digest('hex') })
+    }
+    response.writeHead(404); response.end()
+  })
+  await new Promise(done => server.listen(0, '127.0.0.1', done)); t.after(() => { server.closeAllConnections(); server.close() })
+  return `http://127.0.0.1:${server.address().port}`
+}
+
+test('rolling window checks the latest 5 versions and deduplicates identical baselines', async t => {
+  const v1 = { '01_items': CREATE }
+  const v2 = { '01_items': CREATE, '02_tags': ['CREATE TABLE shop_tags (id TEXT PRIMARY KEY)'] }
+  const v4 = { ...v2, '03_price': ADD }
+  const url = await multiHub(t, { '1.0.0': v1, '1.0.1': v1, '1.0.2': v2, '1.0.3': v2, '1.0.4': v4, '1.0.5': v4 }, '1.0.5')
+  const root = repository({ ...v4, '04_notes': ['CREATE TABLE shop_notes (id TEXT PRIMARY KEY)'] })
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const { code, text } = await new Promise(done => execFile(process.execPath, [join(here, 'upgrade.mjs')],
+    { env: { ...process.env, COMPAT_ROOT: root, COMPAT_HUB: url, COMPAT_UPGRADE_VERSIONS: '5' }, maxBuffer: 1 << 28 },
+    (error, stdout, stderr) => done({ code: error?.code ?? 0, text: stdout + stderr })))
+  assert.equal(code, 0, text)
+  assert.match(text, /window 5\/5 \(1\.0\.5, 1\.0\.4, 1\.0\.3, 1\.0\.2, 1\.0\.1\) — 3 distinct older baseline\(s\)/)
+  assert.match(text, /updates from 1\.0\.3, 1\.0\.2 \(1\.0\.3 baseline\): 2 migration\(s\) on sqlite and postgres/)
+  assert.doesNotMatch(text, /1\.0\.0/)
+})
+
+test('a broken migration for an older version inside the rolling window is red even when latest passes', async t => {
+  const v1 = { '01_items': CREATE }
+  const v2 = { '01_items': CREATE, '02_tags': ['CREATE TABLE shop_tags (id TEXT PRIMARY KEY)'] }
+  const url = await multiHub(t, { '1.0.1': v1, '1.0.2': v2, '1.0.3': v2, '1.0.4': v2, '1.0.5': v2 }, '1.0.5')
+  // Latest (1.0.5) already has 02_tags, so 1.0.5 -> HEAD only runs 03_notes and passes; 1.0.1 runs broken 02_tags and fails.
+  const root = repository({ '01_items': CREATE, '02_tags': ['ALTER TABLE shop_missing ADD COLUMN x TEXT'], '03_notes': ['CREATE TABLE shop_notes (id TEXT PRIMARY KEY)'] })
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const { code, text } = await new Promise(done => execFile(process.execPath, [join(here, 'upgrade.mjs')],
+    { env: { ...process.env, COMPAT_ROOT: root, COMPAT_HUB: url, COMPAT_UPGRADE_VERSIONS: '5' }, maxBuffer: 1 << 28 },
+    (error, stdout, stderr) => done({ code: error?.code ?? 0, text: stdout + stderr })))
+  assert.equal(code, 1, text)
+  assert.match(text, /::error .*acme\/shop: from 1\.0\.1 \(covering 1\.0\.1\):/)
+})

@@ -17,7 +17,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { build, published } from './hub.mjs'
+import { build, published, publishedVersions } from './hub.mjs'
 import { readPack } from './pack-rules.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -25,6 +25,7 @@ const root = resolve(process.env.COMPAT_ROOT || '.')
 const wippy = process.env.COMPAT_WIPPY || 'wippy'
 const engines = (process.env.COMPAT_ENGINES || 'sqlite,postgres').split(',').filter(Boolean)
 const selected = (process.env.COMPAT_MODULES || '').split(/[\s,]+/).filter(Boolean)
+const windowSize = Math.max(1, Number.parseInt(process.env.COMPAT_UPGRADE_VERSIONS || '5', 10) || 5)
 // The harness declares these itself.
 const HARNESS = new Set(['wippy/bootloader', 'wippy/migration', 'wippy/test'])
 const KINDS = new Set(['function.lua', 'library.lua', 'registry.entry', 'security.policy', 'store.memory'])
@@ -39,7 +40,10 @@ const once = (key, make) => { if (!cache.has(key)) cache.set(key, make()); retur
 
 const release = (name, version) => once(`${name}@${version ?? ''}`, async () => {
   const found = await published(name, version)
-  return found && { version: found.version, entries: readPack(found.bytes).entries }
+  if (!found) return null
+  const entry = { version: found.version, entries: readPack(found.bytes).entries }
+  if (!version) cache.set(`${name}@${found.version}`, Promise.resolve(entry))
+  return entry
 })
 const source = name => once(`${name}@source`, async () => ({ entries: readPack(build(root, name, local.get(name))).entries }))
 
@@ -226,17 +230,50 @@ async function check(name, path) {
   const latest = await release(name)
   if (!latest) { console.log(`${name} has no public version yet`); return found }
   const own = await source(name)
-  const fresh = [...own.entries].filter(([id, entry]) => isMigration(entry) && !latest.entries.has(id)).map(([id]) => id)
+  const ownIds = new Set([...own.entries].filter(([, entry]) => isMigration(entry)).map(([id]) => id))
+  const fresh = [...ownIds].filter(id => !latest.entries.has(id))
+  const companions = [...new Set(recipes.flatMap(recipe => Object.keys(recipe.with)))]
+  const coveredByRecipe = new Set()
   for (const recipe of recipes) {
     if (!recipe.from || !recipe.covers.length) { found.push(`${recipe.file}: the header needs "-- from:" and "-- covers:"`); continue }
     try {
       const { added } = await rehearse(name, recipe.from, recipe)
+      coveredByRecipe.add(recipe.from)
       console.log(`${name} updates from ${recipe.from} with ${recipe.file}: ${added.length} migration(s) on ${engines.join(' and ')}`)
     } catch (error) { detail(error); found.push(`${recipe.file}: ${error.message}`) }
   }
+  const window = await publishedVersions(name, windowSize)
+  const older = window.filter(version => version !== latest.version)
+  const groups = new Map()
+  for (const version of older) {
+    try {
+      const rel = await release(name, version)
+      if (!rel) continue
+      const key = [...rel.entries].filter(([, entry]) => isMigration(entry)).map(([id]) => id).sort().join('\n')
+      const group = groups.get(key) ?? { representative: version, versions: [], rel }
+      group.versions.push(version)
+      groups.set(key, group)
+    } catch (error) { detail(error); found.push(`from ${version}: ${error.message}`) }
+  }
+  if (window.length > 1) console.log(`${name}: window ${window.length}/${windowSize} (${window.join(', ')}) — ${groups.size} distinct older baseline(s)`)
+  for (const { representative, versions, rel } of groups.values()) {
+    if (versions.some(version => coveredByRecipe.has(version))) {
+      console.log(`${name} updates from ${versions.join(', ')}: covered by recipe`)
+      continue
+    }
+    const addedCount = [...ownIds].filter(id => !rel.entries.has(id)).length
+    if (!addedCount) {
+      console.log(`${name} updates from ${versions.join(', ')}: 0 new migration(s)`)
+      continue
+    }
+    try {
+      const { added } = await rehearse(name, representative, undefined, companions)
+      console.log(`${name} updates from ${versions.join(', ')} (${representative} baseline): ${added.length} migration(s) on ${engines.join(' and ')}`)
+    } catch (error) { detail(error); found.push(`from ${representative} (covering ${versions.join(', ')}): ${error.message}`) }
+  }
   if (!fresh.length) return found
   try {
-    const run = await rehearse(name, latest.version, undefined, [...new Set(recipes.flatMap(recipe => Object.keys(recipe.with)))])
+    const run = await rehearse(name, latest.version, undefined, companions)
     const covered = new Set(recipes.flatMap(recipe => recipe.covers))
     for (const id of fresh.filter(id => !covered.has(id))) {
       const steps = run.engines.map(({ steps }) => steps.find(step => step.id === id))
