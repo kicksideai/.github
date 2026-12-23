@@ -30,8 +30,21 @@ runs:
         test -n "$expected"
         bin_dir="$RUNNER_TOOL_CACHE/wippy/$WIPPY_VERSION"
         mkdir -p "$bin_dir"
-        curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$bin_dir/wippy" \
-          "$WIPPY_HUB_URL/api/v1/releases/$WIPPY_VERSION/download/$os/$arch?channel=$WIPPY_CHANNEL"
+        rel_path="/api/v1/releases/$WIPPY_VERSION/download/$os/$arch?channel=$WIPPY_CHANNEL"
+        fetched=0
+        if [ -n "${WIPPY_HUB_CACHE_URL:-}" ]; then
+          cache_base="${WIPPY_HUB_CACHE_URL%/}"
+          if curl -fsSL --connect-timeout 5 --max-time 60 -o "$bin_dir/wippy" "${cache_base}${rel_path}" \
+            && echo "$expected  $bin_dir/wippy" | sha256sum -c - >/dev/null 2>&1; then
+            fetched=1
+          else
+            rm -f "$bin_dir/wippy"
+          fi
+        fi
+        if [ "$fetched" -ne 1 ]; then
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$bin_dir/wippy" \
+            "${WIPPY_HUB_URL%/}${rel_path}"
+        fi
         echo "$expected  $bin_dir/wippy" | sha256sum -c -
         chmod +x "$bin_dir/wippy"
         echo "$bin_dir" >> "$GITHUB_PATH"
