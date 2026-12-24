@@ -1,0 +1,40 @@
+name: Published contract
+description: Compare the registry entries of a repository's modules with their newest version on the Hub, and refuse removed entries, renamed endpoints, narrowed schemas and new settings without a default. A private entry counts only when something outside its module names it. A Hub that does not answer ends the check with exit code 2, not checked. Needs wippy on the path.
+
+inputs:
+  root:
+    description: Repository root to check
+    default: .
+  modules:
+    description: Module identities to compare, separated by spaces; empty compares every module of .github/modules.json
+    default: ''
+  base:
+    description: Commit to compare with; only modules that change since then are checked, which needs the history. Empty checks all
+    default: ''
+  consumers:
+    description: Git addresses, separated by spaces, where a changed private entry is looked up besides this repository; the main branch, or the commit of address#commit. The output names the commit
+    default: ''
+  hub-url:
+    description: Wippy Hub base URL
+    default: https://hub.wippy.ai
+  accepted:
+    description: File of accepted changes, a list of { module, published, id, code, path, reason }
+    default: .github/accepted-contract-changes.json
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      with:
+        node-version: 22
+    - name: Compare with the published versions
+      shell: bash
+      env:
+        CONTRACT_ROOT: ${{ inputs.root }}
+        CONTRACT_MODULES: ${{ inputs.modules }}
+        CONTRACT_BASE: ${{ inputs.base }}
+        CONTRACT_CONSUMERS: ${{ inputs.consumers }}
+        CONTRACT_HUB: ${{ inputs.hub-url }}
+        CONTRACT_ACCEPTED: ${{ inputs.accepted }}
+        CONTRACT_TOOL: ${{ github.action_path }}/published_contract.mjs
+      run: node "$CONTRACT_TOOL"
