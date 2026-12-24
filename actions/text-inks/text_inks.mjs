@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-// Severity text takes an ink, never a fill.
+// Severity and primary text take an ink, never a fill or raw primary.
 //
-// A severity's own steps (--p-danger-500 and its neighbours) are fills: as text they fall under 4.5:1 in one
-// colour scheme or the other. The ui-kit derives one ink per severity from the app's own colour, readable on
-// every surface in both schemes: --kx-ink-<severity>, declared in @kickside/ui-kit/kx-tokens.css. A stylesheet
-// that uses an ink without those tokens draws the text in the inherited colour, so every entry must bring them.
-// A graphic needs 3:1 and may take a fill: a rule whose selectors all end in an svg or a class ending in "-ico"
-// or "-icon".
+// A severity's own steps (--p-danger-500 and its neighbours) are fills, and the primary a person picks under
+// Appearance can be any tone: as text they fall under 4.5:1 in one colour scheme or the other. The ui-kit
+// derives readable inks from the app's own colours: --kx-ink-<severity> and --kx-ink-primary, declared in
+// @kickside/ui-kit/kx-tokens.css. A tint of the primary under primary text is at most 13% over
+// var(--kx-tint-ground). A stylesheet that uses an ink without those tokens draws the text in the inherited
+// colour, so every entry must bring them. A graphic needs 3:1 and may take a fill: a rule whose selectors
+// all end in an svg or a class ending in "-ico" or "-icon".
 import { execFileSync } from 'node:child_process'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
@@ -19,12 +20,17 @@ const KIT = '@kickside/ui-kit/'
 export const TOKENS = KIT + 'kx-tokens.css'
 const COMMENT = /\/\*.*?\*\/|<!--.*?-->/gs
 const SEVERITY = '--p-(?:danger|success|warn|info|help)'
+const PRIMARY = '--p-primary-(?:color|hover-color|active-color|[456]00)'
+const STRONGEST_TINT = 13
 const FILL = SEVERITY + '(?:-(?:400|500|600|color|hover-color|active-color))?'
 const THEME_INK = SEVERITY + '-700'
 const KIT_INK = '--kx-ink-[a-z]+'
 const COLOR = /(?<![\w-])color\s*:\s*var\(\s*(--[\w-]+)\s*[,)]/g
-const MIX = new RegExp('(?<![\\w-])color\\s*:\\s*color-mix\\([^;{}]*?(' + SEVERITY + '[\\w-]*)\\)[^;{}]*?var\\(--p-text-color\\)', 'g')
-const ALIAS = /(?<![\w-])(--(?!p-)[\w-]+)\s*:\s*var\(\s*(--p-[\w-]+)\s*[,)]/g
+const MIX = new RegExp('(?<![\\w-])color\\s*:\\s*color-mix\\([^;{}]*?((?:' + SEVERITY + '|--p-primary)[\\w-]*)\\)[^;{}]*?var\\(--p-text-color\\)', 'g')
+const ALIAS = /(?<![\w-])(--(?!p-|kx-ink-)[\w-]+)\s*:\s*var\(\s*(--p-[\w-]+)\s*[,)]/g
+const BLOCK = /\{([^{}]*)\}/g
+const PRIMARY_TINT = new RegExp('(?<![\\w-])background(?:-color)?\\s*:\\s*color-mix\\([^,;]+,\\s*var\\(\\s*' + PRIMARY + '\\s*\\)([^;]*)', 'g')
+const ON_GROUND = /^\s*(\d+)%\s*,\s*var\(--kx-tint-ground\)\s*\)/
 const GRAPHIC = /(?:^|[\s>+~])svg$|\.[\w-]*-(?:ico|icon)(?:\.[\w-]+)*$/
 const CSS_IMPORT = /^\s*@import\s+(?:url\(\s*)?["']([^"']+)["']/gm
 const SCRIPT_IMPORT = /\bimport\s+(?:[\w$]+\s+from\s+)?["']([^"']+\.css)(?:\?[\w&=]+)?["']/g
@@ -34,8 +40,8 @@ const isFile = (path) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? 
 const captures = (pattern, source) => [...source.matchAll(pattern)].map((match) => match[1])
 
 // The tokens text may not take: the fills, and the ink of the other side. A page without the ui-kit has no
-// --kx-ink-*; a module does not depend on the theme's 700 step.
-const refused = (page) => new RegExp(`^(?:(?:${FILL}|${page ? KIT_INK : THEME_INK}))$`)
+// --kx-ink-*; a module does not depend on the theme's 700 step, nor on the raw primary a person picked.
+const refused = (page) => new RegExp(page ? `^(?:${FILL}|${KIT_INK})$` : `^(?:${FILL}|${THEME_INK}|${PRIMARY})$`)
 
 // The selectors of the rule around a declaration, or an empty list for an inline style.
 function selectorsOf(source, at) {
@@ -64,6 +70,24 @@ export function textColours(source, aliases = new Set(), page = false) {
     const selectors = selectorsOf(code, match.index)
     if (selectors.length && selectors.every((selector) => GRAPHIC.test(selector))) continue
     found.push([code.slice(0, match.index).split('\n').length, match[1]])
+  }
+  return found
+}
+
+// Line and tint of every rule that puts primary text on a tint too strong for it or on whatever lies beneath.
+export function tintsUnderPrimary(source) {
+  const code = source.replace(COMMENT, (comment) => comment.replace(/[^\n]/g, ' '))
+  const found = []
+  for (const block of code.matchAll(BLOCK)) {
+    const body = block[1]
+    if (!body.includes('var(--kx-ink-primary)')) continue
+    const bodyStart = block.index + 1
+    for (const tint of body.matchAll(PRIMARY_TINT)) {
+      const strength = ON_GROUND.exec(tint[1])
+      if (!strength || Number(strength[1]) > STRONGEST_TINT) {
+        found.push([code.slice(0, bodyStart + tint.index).split('\n').length, tint[0].trim()])
+      }
+    }
   }
   return found
 }
@@ -134,7 +158,15 @@ export function check(root, sources, pageSources = [], aliases = {}) {
     const known = new Set(files.flatMap(([, source]) => [...aliasesOf(source, page)]))
     const ink = page ? '--p-<severity>-700' : '--kx-ink-<severity>'
     for (const [name, source] of files) {
-      for (const [line, token] of textColours(source, known, page)) problems.push(`${name}:${line}: text takes ${token}; use ${ink}`)
+      for (const [line, token] of textColours(source, known, page)) {
+        const replacement = token.startsWith('--p-primary') ? '--kx-ink-primary' : ink
+        problems.push(`${name}:${line}: text takes ${token}; use ${replacement}`)
+      }
+      if (!page) {
+        for (const [line] of tintsUnderPrimary(source)) {
+          problems.push(`${name}:${line}: a tint under primary text is at most ${STRONGEST_TINT}% over var(--kx-tint-ground)`)
+        }
+      }
     }
   }
   for (const [name, using] of entriesWithoutTokens(root, modules.filter((name) => !pages.has(name)), aliases)) {

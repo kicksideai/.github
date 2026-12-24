@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { aliasesOf, check, textColours, TOKENS } from './text_inks.mjs'
+import { aliasesOf, check, textColours, tintsUnderPrimary, TOKENS } from './text_inks.mjs'
 
 const SOURCES = [':(glob)**/ui/src/**']
 
@@ -39,6 +39,54 @@ test('a page without the kit takes the theme ink', () => {
   assert.deepEqual(found('.err { color: var(--kx-ink-danger); }', true), ['--kx-ink-danger'])
 })
 
+test('the raw primary on text is named', () => {
+  for (const source of [
+    '.link { color: var(--p-primary-color); }',
+    '.link:hover { color: var(--p-primary-hover-color, var(--p-primary-600)); }',
+    ':host { --ac: var(--p-primary-color); } .on { color: var(--ac); }',
+    '.on { color: color-mix(in srgb, var(--p-primary-color) 75%, var(--p-text-color)); }',
+  ]) {
+    assert.equal(found(source).length, 1, source)
+  }
+})
+
+test('primary ink, graphics and solid fills pass', () => {
+  for (const source of [
+    '.link { color: var(--kx-ink-primary); }',
+    '.on > svg { color: var(--p-primary-color); }',
+    '.go { background: var(--p-primary-color); color: var(--p-primary-contrast-color); }',
+    '.go { color: var(--p-button-primary-color); border-color: var(--p-primary-color); }',
+  ]) {
+    assert.deepEqual(found(source), [], source)
+  }
+})
+
+test('the kit definition of an ink is not an alias', () => {
+  assert.deepEqual(aliasesOf(':host { --kx-ink-primary: var(--p-primary-color); }'), new Set())
+})
+
+test('a page without the kit keeps the primary', () => {
+  assert.deepEqual(found('.link { color: var(--p-primary-color); }', true), [])
+})
+
+test('a tint under primary text is light and stands on the tint ground', () => {
+  const rule = (tint) => `.on { background: ${tint}; color: var(--kx-ink-primary); }`
+  for (const tint of [
+    'color-mix(in srgb, var(--p-primary-color) 13%, transparent)',
+    'color-mix(in srgb, var(--p-primary-color) 14%, var(--kx-tint-ground))',
+    'color-mix(in srgb, var(--p-primary-color), transparent 88%)',
+  ]) {
+    assert.deepEqual(tintsUnderPrimary(rule(tint)).map(([line]) => line), [1], tint)
+  }
+  for (const tint of [
+    'color-mix(in srgb, var(--p-primary-color) 13%, var(--kx-tint-ground))',
+    'var(--kx-wash-primary)',
+    'var(--kx-surface-2)',
+  ]) {
+    assert.deepEqual(tintsUnderPrimary(rule(tint)), [], tint)
+  }
+})
+
 function checked(files, aliases) {
   const directory = mkdtempSync(join(dirname(fileURLToPath(import.meta.url)), 'case-'))
   try {
@@ -60,6 +108,16 @@ const ENTRY = "import css from './styles.css?inline'\n"
 test('the line and the ink to use are reported', () => {
   const { problems } = checked({ 'mail/ui/src/styles.css': '.a { }\n.err { color: var(--p-danger-500); }\n' })
   assert.deepEqual(problems, ['mail/ui/src/styles.css:2: text takes --p-danger-500; use --kx-ink-<severity>'])
+})
+
+test('the primary is reported with its own ink', () => {
+  const { problems } = checked({
+    'mail/ui/src/styles.css': '.a { color: var(--p-primary-color); }\n.b { color: var(--kx-ink-primary);\n background: color-mix(in srgb, var(--p-primary-color) 16%, transparent); }\n',
+  })
+  assert.deepEqual(problems, [
+    'mail/ui/src/styles.css:1: text takes --p-primary-color; use --kx-ink-primary',
+    'mail/ui/src/styles.css:3: a tint under primary text is at most 13% over var(--kx-tint-ground)',
+  ])
 })
 
 test('an entry that uses an ink brings the tokens', () => {

@@ -1,5 +1,5 @@
 name: Text colours
-description: Verify that severity text in module stylesheets takes the ui-kit's inks (--kx-ink-<severity>), and that every stylesheet using one brings the ui-kit's tokens.
+description: Verify that severity and primary text in module stylesheets take the ui-kit's inks (--kx-ink-<severity>, --kx-ink-primary), tints under primary text stay <= 13% over var(--kx-tint-ground), and every stylesheet using an ink brings the ui-kit's tokens.
 
 inputs:
   root:
