@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.3](https://github.com/kicksideai/.github/compare/v0.1.2...v0.1.3) (2026-12-29)
+
+
+### Documentation
+
+* add an agent task issue form ([#12](https://github.com/kicksideai/.github/issues/12)) ([2f0eaa2](https://github.com/kicksideai/.github/commit/2f0eaa214a49a3bca1ccaf9586d20041601f4ded))
+* **security:** name team@spiralscout.com as the fallback contact ([#13](https://github.com/kicksideai/.github/issues/13)) ([910a114](https://github.com/kicksideai/.github/commit/910a11416a3af0d1ef2f7f0f0cec4327459d305f))
+
 ## [0.1.2](https://github.com/kicksideai/.github/compare/v0.1.1...v0.1.2) (2026-12-24)
 
 
